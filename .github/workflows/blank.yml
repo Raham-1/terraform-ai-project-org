@@ -38,7 +38,8 @@ jobs:
         run: terraform fmt 
 
       - name: Terraform Init (without backend)
-        run: terraform init -input=false -reconfigure
+        run: terraform init 
+      
       - name: Terraform Validate
         run: terraform validate
 
