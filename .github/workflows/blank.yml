@@ -22,6 +22,7 @@ jobs:
   validate:
     name: Terraform Format and Validate
     runs-on: ubuntu-latest
+    environment: production
 
     steps:
       - name: Checkout
@@ -41,27 +42,6 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
-  deploy:
-    name: Terraform Plan and Apply
-    needs: validate
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-
-    # GitHub Environment approval is required before this job starts.
-    environment: production
-
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.10.5
 
       - name: Configure AWS Credentials with OIDC
         uses: aws-actions/configure-aws-credentials@v6.3.3
@@ -73,11 +53,8 @@ jobs:
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
 
-      - name: Terraform Init
-        run: terraform init -input=false -reconfigure
-
       - name: Terraform Plan
-        run: terraform plan -input=false -lock-timeout=5m -out=tfplan
+        run: terraform plan -out=tfplan
 
       - name: Terraform Apply
         run: terraform apply -input=false -lock-timeout=5m tfplan
