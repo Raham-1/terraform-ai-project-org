@@ -1,16 +1,21 @@
 name: Terraform Production
 
-
 on:
   pull_request:
-    branches:
-      - main
-
+    branches: [main]
   push:
-    branches:
-      - main
-
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      force_unlock:
+        description: "Force unlock the Terraform state before planning"
+        required: false
+        default: false
+        type: boolean
+      lock_id:
+        description: "Terraform state lock ID"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -27,11 +32,9 @@ jobs:
     environment: production
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.10.5
 
@@ -54,8 +57,19 @@ jobs:
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
 
-      - name: Terraform Plan 
-        run: echo "yes" | terraform force-unlock c4c92656-90e6-5215-2741-126c19e1d36a && terraform plan -input=false -lock=false
+      - name: Terraform Force Unlock
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.force_unlock }}
+        env:
+          TF_LOCK_ID: ${{ inputs.lock_id }}
+        run: |
+          if [ -z "$TF_LOCK_ID" ]; then
+            echo "::error::lock_id is required when force_unlock is yes"
+            exit 1
+          fi
+          echo "yes" | terraform force-unlock "$TF_LOCK_ID"
+
+      - name: Terraform Plan
+        run: terraform plan -input=false
 
       - name: Terraform Apply
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
