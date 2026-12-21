@@ -54,9 +54,8 @@ jobs:
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
 
-      - name: Terraform Plan
-        run: terraform force-unlock c4c92656-90e6-5215-2741-126c19e1d36a
-        run: terraform plan -input=false -lock=false
+      - name: Terraform Plan 
+        run: terraform force-unlock c4c92656-90e6-5215-2741-126c19e1d36a && terraform plan -input=false -lock=false
 
       - name: Terraform Apply
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
