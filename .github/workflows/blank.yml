@@ -38,8 +38,7 @@ jobs:
         run: terraform fmt 
 
       - name: Terraform Init (without backend)
-        run: terraform init -backend-config=./backend.example.hcl
-
+        run: terraform init -input=false -reconfigure
       - name: Terraform Validate
         run: terraform validate
 
@@ -54,7 +53,7 @@ jobs:
         run: aws sts get-caller-identity
 
       - name: Terraform Plan
-        run: terraform plan -out=tfplan
+        run: terraform plan 
 
       - name: Terraform Apply
-        run: terraform apply -input=false -lock-timeout=5m tfplan
+        run: terraform apply -auto-approve
