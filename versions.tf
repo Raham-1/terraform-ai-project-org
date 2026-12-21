@@ -33,12 +33,6 @@ terraform {
       version = "~> 2.5"
     }
   }
-
-  backend "s3" {
-    key          = "Project/terraform.tfstate"
-    encrypt      = true
-    use_lockfile = true
-  }
 }
 
 provider "aws" {
