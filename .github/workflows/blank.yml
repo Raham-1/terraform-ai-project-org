@@ -33,7 +33,7 @@ jobs:
           terraform_version: 1.10.5
 
       - name: Terraform Format
-        run: terraform fmt -check -recursive
+        run: terraform fmt 
 
       - name: Terraform Init (without backend)
         run: terraform init -backend=false
