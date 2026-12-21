@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Terraform 
+    name: Terraform
     runs-on: ubuntu-latest
     environment: production
 
@@ -35,13 +35,7 @@ jobs:
           terraform_version: 1.10.5
 
       - name: Terraform Format
-        run: terraform fmt 
-
-      - name: Terraform Init (without backend)
-        run: terraform init 
-      
-      - name: Terraform Validate
-        run: terraform validate
+        run: terraform fmt
 
       - name: Configure AWS Credentials with OIDC
         uses: aws-actions/configure-aws-credentials@v6.3.3
@@ -50,11 +44,18 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: GitHubTerraform-${{ github.run_id }}
 
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Validate
+        run: terraform validate
+
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
 
       - name: Terraform Plan
-        run: terraform plan 
+        run: terraform plan -input=false
 
       - name: Terraform Apply
-        run: terraform apply -auto-approve
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: terraform apply -auto-approve -input=false
