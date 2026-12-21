@@ -54,7 +54,7 @@ jobs:
         run: aws sts get-caller-identity
 
       - name: Terraform Plan
-        run: terraform plan -input=false
+        run: terraform plan -input=false -lock=false
 
       - name: Terraform Apply
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
