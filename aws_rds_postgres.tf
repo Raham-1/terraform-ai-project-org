@@ -7,7 +7,7 @@ resource "random_password" "orders_db_password" {
 
 data "aws_rds_orderable_db_instance" "orders_postgres_db" {
   engine         = "postgres"
-  engine_version = "16.3"
+  engine_version = "18.3"
   license_model  = "postgresql-license"
   storage_type   = "gp3"
 
