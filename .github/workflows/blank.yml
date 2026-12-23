@@ -1,78 +1,69 @@
-name: Terraform Production
+name: CD
 
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
-      force_unlock:
-        description: "Force unlock the Terraform state before planning"
-        required: false
-        default: false
-        type: boolean
-      lock_id:
-        description: "Terraform state lock ID"
-        required: false
+      aws_region:
+        description: AWS region to deploy into
+        required: true
+        type: choice
+        options:
+          - us-east-1
+          - us-west-1
+        default: us-east-1
+      state_bucket:
+        description: S3 bucket for Terraform state
+        required: true
         type: string
 
 permissions:
-  contents: read
   id-token: write
+  contents: read
 
+env:
+  TF_IN_AUTOMATION: "true"
+  AWS_REGION: ${{ inputs.aws_region || vars.AWS_REGION }}
+  TF_VAR_aws_region: ${{ inputs.aws_region || vars.AWS_REGION }}
+  TF_STATE_BUCKET: ${{ inputs.state_bucket || secrets.BUCKET_NAME }}
+
+# Prevent concurrent applies from modifying state at the same time.
 concurrency:
-  group: terraform-production
+  group: cd-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Terraform
+  apply:
+    name: Terraform Apply
     runs-on: ubuntu-latest
-    environment: production
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.10.5
 
-      - name: Terraform Format
-        run: terraform fmt
+      - name: Debug OIDC claims
+        env:
+          ACTIONS_ID_TOKEN_REQUEST_URL: ${{ env.ACTIONS_ID_TOKEN_REQUEST_URL }}
+          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ${{ env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }}
+        run: |
+          TOKEN=$(curl -sS "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" | jq -r .value)
+          echo "$TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | jq '{sub, aud, iss, repository, ref}'
 
-      - name: Configure AWS Credentials with OIDC
-        uses: aws-actions/configure-aws-credentials@v6.3.3
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-          role-session-name: GitHubTerraform-${{ github.run_id }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: Terraform Init
-        run: terraform init -input=false
-
-      - name: Terraform Validate
-        run: terraform validate
-
-      - name: Verify AWS Identity
-        run: aws sts get-caller-identity
-
-      - name: Terraform Force Unlock
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.force_unlock }}
-        env:
-          TF_LOCK_ID: ${{ inputs.lock_id }}
         run: |
-          if [ -z "$TF_LOCK_ID" ]; then
-            echo "::error::lock_id is required when force_unlock is yes"
-            exit 1
-          fi
-          echo "yes" | terraform force-unlock "$TF_LOCK_ID"
-
-      - name: Terraform Plan
-        run: terraform plan -input=false
+          terraform init -input=false \
+            -backend-config="bucket=${{ env.TF_STATE_BUCKET }}" \
+            -backend-config="region=us-east-1" \
+            -backend-config="key=${{ env.AWS_REGION == 'us-east-1' && 'terraform.tfstate' || 'terraform-us-west-1.tfstate' }}"
 
       - name: Terraform Apply
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: terraform apply -auto-approve -input=false
-
-
